@@ -27,6 +27,10 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) and log in with `APP_PASSWORD`.
 
+## Production
+
+Live at **https://meet.d3bu7.com** (homelab k3s + blackpearl edge). Deploy docs: `homelab-k3s/docs/meetfriends-homelab.md`.
+
 ## Scripts
 
 - `npm run dev` — local server
