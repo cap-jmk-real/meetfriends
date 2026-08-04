@@ -1,0 +1,43 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+:root {
+  --background: #e8e2d6;
+  --foreground: #1a1a1a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.mf-person-marker {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.mf-place-marker {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #1a1a1a;
+  border: 2px solid #f5d76e;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+.mf-place-marker--selected {
+  width: 16px;
+  height: 16px;
+  background: #f5d76e;
+  border-color: #1a1a1a;
+}

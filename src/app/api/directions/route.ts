@@ -1,0 +1,41 @@
+import { NextResponse } from "next/server";
+import { isInBerlin } from "@/lib/berlin";
+import { transitDirections } from "@/lib/googleMaps";
+import type { PersonInput } from "@/lib/types";
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json()) as {
+      people: PersonInput[];
+      destination: { lat: number; lng: number };
+      meetAt?: string;
+    };
+
+    if (!body.people?.length || !body.destination) {
+      return NextResponse.json({ error: "Missing people or destination" }, { status: 400 });
+    }
+
+    if (!isInBerlin(body.destination.lat, body.destination.lng)) {
+      return NextResponse.json({ error: "Destination outside Berlin" }, { status: 400 });
+    }
+
+    const meetAt = body.meetAt ? new Date(body.meetAt) : undefined;
+    const legs = [];
+
+    for (const person of body.people) {
+      if (!isInBerlin(person.lat, person.lng)) continue;
+      const leg = await transitDirections(
+        { lat: person.lat, lng: person.lng },
+        body.destination,
+        person.id,
+        meetAt,
+      );
+      if (leg) legs.push(leg);
+    }
+
+    return NextResponse.json({ legs });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Directions failed";
+    return NextResponse.json({ error: message }, { status: 502 });
+  }
+}
