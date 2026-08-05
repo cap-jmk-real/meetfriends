@@ -13,8 +13,8 @@ type OverpassElement = {
 };
 
 const DEFAULT_OVERPASS_ENDPOINTS = [
-  "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass-api.de/api/interpreter",
 ];
 
 const USER_AGENT =
@@ -62,12 +62,31 @@ function buildQuery(bbox: BBox, categoryIds: string[]): string | null {
   const union = filters.map((f) => `${f}(${bboxStr});`).join("\n  ");
 
   return `
-[out:json][timeout:25];
+[out:json][timeout:15];
 (
   ${union}
 );
 out center tags;
 `.trim();
+}
+
+async function mapPool<T, R>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  async function run() {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await worker(items[i]);
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, items.length) }, () => run()),
+  );
+  return results;
 }
 
 async function postOverpass(
@@ -79,7 +98,7 @@ async function postOverpass(
   for (const endpoint of endpoints) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 35_000);
+      const timer = setTimeout(() => controller.abort(), 20_000);
 
       try {
         const res = await fetch(endpoint, {
@@ -158,15 +177,17 @@ export async function fetchVenues(
   const ids = [...new Set(categoryIds)];
   if (ids.length === 0) return [];
 
-  // One smaller query per category — faster and less likely to 504 than one big union.
-  const batches = await Promise.all(
-    ids.map(async (categoryId) => {
-      const query = buildQuery(bbox, [categoryId]);
-      if (!query) return [];
+  // Query categories with limited parallelism; keep going if one category times out.
+  const batches = await mapPool(ids, 2, async (categoryId) => {
+    const query = buildQuery(bbox, [categoryId]);
+    if (!query) return [];
+    try {
       const data = await postOverpass(query);
       return parseVenueElements(data.elements, [categoryId]);
-    }),
-  );
+    } catch {
+      return [];
+    }
+  });
 
   const venues: Venue[] = [];
   const seen = new Set<string>();
@@ -176,6 +197,10 @@ export async function fetchVenues(
       seen.add(venue.id);
       venues.push(venue);
     }
+  }
+
+  if (venues.length === 0) {
+    throw new Error("Overpass timed out");
   }
 
   return venues;
