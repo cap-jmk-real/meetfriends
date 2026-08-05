@@ -62,7 +62,16 @@ export function MapView({
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
     mapRef.current = map;
 
+    // MapLibre sets position:relative on the container, so size comes from the
+    // wrapper — resize when that wrapper changes (layout / mobile chrome).
+    const resize = () => map.resize();
+    map.once("load", resize);
+    const ro = new ResizeObserver(resize);
+    const wrap = containerRef.current.parentElement;
+    if (wrap) ro.observe(wrap);
+
     return () => {
+      ro.disconnect();
       map.remove();
       mapRef.current = null;
     };
@@ -184,5 +193,11 @@ export function MapView({
     map.fitBounds(bounds, { padding: 64, maxZoom: 14, duration: 600 });
   }, [people, places]);
 
-  return <div ref={containerRef} className="absolute inset-0" />;
+  // Outer absolute shell gives size; MapLibre forces position:relative on the
+  // map root, which would cancel Tailwind `absolute inset-0` (height collapses to 0).
+  return (
+    <div className="absolute inset-0">
+      <div ref={containerRef} className="h-full w-full" />
+    </div>
+  );
 }
