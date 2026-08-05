@@ -9,14 +9,15 @@ import { fetchVenues } from "./overpass";
 import { rankCandidates, scoreCandidate } from "./scoring";
 import type { RankedPlace, SearchInput, SearchResult, Venue } from "./types";
 
-const CANDIDATE_CAP = 6;
-const MAX_BVG_MATRIX_CELLS = 30;
+const CANDIDATE_CAP = 4;
+const MAX_BVG_MATRIX_CELLS = 12;
 const RESULT_LIMIT = 10;
+const HAIVERSINE_POOL_FACTOR = 3;
 
 function candidateCapForGroup(peopleCount: number): number {
   return Math.min(
     CANDIDATE_CAP,
-    Math.max(6, Math.floor(MAX_BVG_MATRIX_CELLS / peopleCount)),
+    Math.max(4, Math.floor(MAX_BVG_MATRIX_CELLS / peopleCount)),
   );
 }
 
@@ -29,15 +30,32 @@ function groupCenter(people: { lat: number; lng: number }[]) {
 
 function pickCandidates(
   venues: Venue[],
+  people: { lat: number; lng: number }[],
   center: { lat: number; lng: number },
-  peopleCount: number,
 ) {
-  return [...venues]
+  const cap = candidateCapForGroup(people.length);
+  const poolSize = Math.min(venues.length, cap * HAIVERSINE_POOL_FACTOR);
+
+  const pool = [...venues]
     .sort(
       (a, b) =>
         haversineMeters(center, a) - haversineMeters(center, b),
     )
-    .slice(0, candidateCapForGroup(peopleCount));
+    .slice(0, poolSize);
+
+  const ranked = pool.map((venue) => {
+    const distances = people.map((p) => haversineMeters(p, venue));
+    const maxMeters = Math.max(...distances);
+    const avgMeters =
+      distances.reduce((sum, d) => sum + d, 0) / distances.length;
+    return { venue, maxMeters, avgMeters };
+  });
+
+  ranked.sort(
+    (a, b) => a.maxMeters - b.maxMeters || a.avgMeters - b.avgMeters,
+  );
+
+  return ranked.slice(0, cap).map((entry) => entry.venue);
 }
 
 export async function runMeetupSearch(
@@ -83,7 +101,7 @@ export async function runMeetupSearch(
     usable = kept;
   }
 
-  const candidates = pickCandidates(usable, center, input.people.length);
+  const candidates = pickCandidates(usable, input.people, center);
   if (candidates.length === 0) {
     return {
       places: [],
