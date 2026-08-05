@@ -13,6 +13,7 @@ type OverpassElement = {
 };
 
 const DEFAULT_OVERPASS_ENDPOINTS = [
+  "https://overpass.openstreetmap.fr/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
   "https://overpass-api.de/api/interpreter",
 ];
@@ -96,42 +97,39 @@ async function postOverpass(
   let lastError = "Overpass failed";
 
   for (const endpoint of endpoints) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 20_000);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12_000);
 
-      try {
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": USER_AGENT,
-          },
-          body: `data=${encodeURIComponent(query)}`,
-          signal: controller.signal,
-        });
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": USER_AGENT,
+        },
+        body: `data=${encodeURIComponent(query)}`,
+        signal: controller.signal,
+      });
 
-        if (res.ok) {
-          return await readResponseJson<{ elements?: OverpassElement[] }>(res);
-        }
-
-        lastError = `Overpass failed (${res.status})`;
-        if (res.status === 429 || res.status >= 500) {
-          await sleep(750 * (attempt + 1));
-          continue;
-        }
-        break;
-      } catch (err) {
-        lastError =
-          err instanceof Error && err.name === "AbortError"
-            ? "Overpass timed out"
-            : err instanceof Error
-              ? err.message
-              : "Overpass failed";
-        await sleep(750 * (attempt + 1));
-      } finally {
-        clearTimeout(timer);
+      if (res.ok) {
+        return await readResponseJson<{ elements?: OverpassElement[] }>(res);
       }
+
+      lastError = `Overpass failed (${res.status})`;
+      if (res.status === 429 || res.status >= 500) {
+        await sleep(400);
+        continue;
+      }
+      break;
+    } catch (err) {
+      lastError =
+        err instanceof Error && err.name === "AbortError"
+          ? "Overpass timed out"
+          : err instanceof Error
+            ? err.message
+            : "Overpass failed";
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -178,7 +176,7 @@ export async function fetchVenues(
   if (ids.length === 0) return [];
 
   // Query categories with limited parallelism; keep going if one category times out.
-  const batches = await mapPool(ids, 2, async (categoryId) => {
+  const batches = await mapPool(ids, 1, async (categoryId) => {
     const query = buildQuery(bbox, [categoryId]);
     if (!query) return [];
     try {
