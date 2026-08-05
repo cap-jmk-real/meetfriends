@@ -3,6 +3,7 @@
 FROM docker.io/library/node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY scripts/sync-maplibre-worker.mjs ./scripts/sync-maplibre-worker.mjs
 RUN npm install --no-audit --no-fund
 
 FROM docker.io/library/node:22-alpine AS builder

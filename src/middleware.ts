@@ -9,6 +9,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/api/auth/login") ||
     pathname.startsWith("/api/health") ||
     pathname.startsWith("/_next") ||
+    pathname.startsWith("/maplibre") ||
     pathname === "/favicon.ico"
   ) {
     return NextResponse.next();
@@ -31,5 +32,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|maplibre/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mjs)$).*)",
+  ],
 };

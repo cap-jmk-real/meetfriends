@@ -6,12 +6,16 @@ import {
   Marker,
   NavigationControl,
   LngLatBounds,
+  setWorkerUrl,
   type MapMouseEvent,
   type GeoJSONSource,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { PersonInput, RankedPlace, RouteLeg } from "@/lib/types";
 import { PERSON_COLORS } from "@/lib/colors";
+
+// Bundlers rewrite import.meta.url, so MapLibre's default worker path 404s as HTML.
+setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 
 type Props = {
   people: PersonInput[];

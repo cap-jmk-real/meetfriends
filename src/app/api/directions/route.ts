@@ -21,16 +21,28 @@ export async function POST(request: Request) {
 
     const meetAt = body.meetAt ? new Date(body.meetAt) : undefined;
     const legs = [];
+    let failures = 0;
 
     for (const person of body.people) {
       if (!isInBerlin(person.lat, person.lng)) continue;
-      const leg = await transitDirections(
-        { lat: person.lat, lng: person.lng },
-        body.destination,
-        person.id,
-        meetAt,
+      try {
+        const leg = await transitDirections(
+          { lat: person.lat, lng: person.lng },
+          body.destination,
+          person.id,
+          meetAt,
+        );
+        if (leg) legs.push(leg);
+      } catch {
+        failures += 1;
+      }
+    }
+
+    if (legs.length === 0 && failures > 0) {
+      return NextResponse.json(
+        { error: "Transit routing temporarily unavailable. Try again in a moment." },
+        { status: 502 },
       );
-      if (leg) legs.push(leg);
     }
 
     return NextResponse.json({ legs });

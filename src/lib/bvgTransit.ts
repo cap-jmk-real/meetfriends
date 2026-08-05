@@ -96,6 +96,10 @@ async function mapPool<T, R>(
   return results;
 }
 
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function fetchBestJourney(
   from: LatLng,
   to: LatLng,
@@ -119,17 +123,27 @@ async function fetchBestJourney(
   }
   url.search = parts.join("&");
 
-  const res = await fetch(url.toString(), {
-    headers: { "User-Agent": "MeetFriends/1.0 (personal)" },
-  });
-  if (!res.ok) {
+  let lastStatus = 0;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetch(url.toString(), {
+      headers: { "User-Agent": "MeetFriends/1.0 (personal)" },
+    });
+    lastStatus = res.status;
+    if (res.ok) {
+      const data = (await res.json()) as BvgJourneysResponse;
+      if (data.message) return null;
+      return data.journeys?.[0] ?? null;
+    }
     if (res.status === 404 || res.status === 400) return null;
+    // Rate limit / upstream blip — back off then retry
+    if (res.status === 429 || res.status >= 500) {
+      await sleep(500 * 2 ** attempt);
+      continue;
+    }
     throw new Error(`BVG journeys failed (${res.status})`);
   }
 
-  const data = (await res.json()) as BvgJourneysResponse;
-  if (data.message) return null;
-  return data.journeys?.[0] ?? null;
+  throw new Error(`BVG journeys failed (${lastStatus || "unreachable"})`);
 }
 
 /**
