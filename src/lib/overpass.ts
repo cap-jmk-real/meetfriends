@@ -1,5 +1,6 @@
 import { categoryById } from "./categories";
 import type { BBox } from "./berlin";
+import { readResponseJson } from "./httpJson";
 import type { Venue } from "./types";
 
 type OverpassElement = {
@@ -16,7 +17,8 @@ const DEFAULT_OVERPASS_ENDPOINTS = [
   "https://overpass.kumi.systems/api/interpreter",
 ];
 
-const USER_AGENT = "MeetFriends/1.0 (personal; github.com/cap-jmk-real/meetfriends)";
+const USER_AGENT =
+  "MeetFriends/1.0 (personal; github.com/cap-jmk-real/meetfriends)";
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -68,7 +70,9 @@ out center tags;
 `.trim();
 }
 
-async function postOverpass(query: string): Promise<{ elements?: OverpassElement[] }> {
+async function postOverpass(
+  query: string,
+): Promise<{ elements?: OverpassElement[] }> {
   const endpoints = overpassEndpoints();
   let lastError = "Overpass failed";
 
@@ -89,7 +93,7 @@ async function postOverpass(query: string): Promise<{ elements?: OverpassElement
         });
 
         if (res.ok) {
-          return (await res.json()) as { elements?: OverpassElement[] };
+          return await readResponseJson<{ elements?: OverpassElement[] }>(res);
         }
 
         lastError = `Overpass failed (${res.status})`;
@@ -115,18 +119,14 @@ async function postOverpass(query: string): Promise<{ elements?: OverpassElement
   throw new Error(lastError);
 }
 
-export async function fetchVenues(
-  bbox: BBox,
+function parseVenueElements(
+  elements: OverpassElement[] | undefined,
   categoryIds: string[],
-): Promise<Venue[]> {
-  const query = buildQuery(bbox, categoryIds);
-  if (!query) return [];
-
-  const data = await postOverpass(query);
+): Venue[] {
   const venues: Venue[] = [];
   const seen = new Set<string>();
 
-  for (const el of data.elements ?? []) {
+  for (const el of elements ?? []) {
     const lat = el.lat ?? el.center?.lat;
     const lng = el.lon ?? el.center?.lon;
     if (lat == null || lng == null) continue;
@@ -146,6 +146,36 @@ export async function fetchVenues(
       categoryId,
       openingHours: tags.opening_hours,
     });
+  }
+
+  return venues;
+}
+
+export async function fetchVenues(
+  bbox: BBox,
+  categoryIds: string[],
+): Promise<Venue[]> {
+  const ids = [...new Set(categoryIds)];
+  if (ids.length === 0) return [];
+
+  // One smaller query per category — faster and less likely to 504 than one big union.
+  const batches = await Promise.all(
+    ids.map(async (categoryId) => {
+      const query = buildQuery(bbox, [categoryId]);
+      if (!query) return [];
+      const data = await postOverpass(query);
+      return parseVenueElements(data.elements, [categoryId]);
+    }),
+  );
+
+  const venues: Venue[] = [];
+  const seen = new Set<string>();
+  for (const batch of batches) {
+    for (const venue of batch) {
+      if (seen.has(venue.id)) continue;
+      seen.add(venue.id);
+      venues.push(venue);
+    }
   }
 
   return venues;

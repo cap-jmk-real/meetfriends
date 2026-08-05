@@ -9,14 +9,20 @@ export async function POST(request: Request) {
     return NextResponse.json(result);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Search failed";
+    const friendly =
+      message.includes("HTML") ||
+      message.includes("invalid JSON") ||
+      message.includes("Overpass")
+        ? "Venue lookup timed out — try fewer categories or try again."
+        : message;
     const status =
       message.includes("outside Berlin") ||
       message.includes("at least") ||
       message.includes("Invalid")
         ? 400
-        : message.includes("Overpass")
+        : friendly !== message || message.includes("Overpass")
           ? 503
           : 502;
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json({ error: friendly }, { status });
   }
 }

@@ -6,6 +6,7 @@ import { CategoryPicker } from "./CategoryPicker";
 import { PeopleEditor } from "./PeopleEditor";
 import { ResultsList } from "./ResultsList";
 import type { PersonInput, RankedPlace, RouteLeg, SearchResult } from "@/lib/types";
+import { readClientJson } from "@/lib/clientApi";
 
 const MapView = dynamic(
   () => import("./MapView").then((m) => m.MapView),
@@ -56,7 +57,7 @@ export function MeetupApp() {
           ignoreHours,
         }),
       });
-      const data = await res.json();
+      const data = await readClientJson<SearchResult & { error?: string }>(res);
       if (!res.ok) throw new Error(data.error || "Search failed");
       setResult(data as SearchResult);
       if ((data as SearchResult).places.length === 0) {
@@ -89,7 +90,7 @@ export function MeetupApp() {
           meetAt: meetAt || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await readClientJson<{ legs?: RouteLeg[]; error?: string }>(res);
       if (!res.ok) throw new Error(data.error || "Directions failed");
       setRoutes(data.legs ?? []);
     } catch (e) {

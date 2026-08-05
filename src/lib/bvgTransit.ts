@@ -1,4 +1,5 @@
 import type { LatLng, RouteLeg } from "./types";
+import { readResponseJson } from "./httpJson";
 
 const BVG_BASE = process.env.BVG_API_BASE ?? "https://v6.bvg.transport.rest";
 
@@ -130,7 +131,7 @@ async function fetchBestJourney(
     });
     lastStatus = res.status;
     if (res.ok) {
-      const data = (await res.json()) as BvgJourneysResponse;
+      const data = await readResponseJson<BvgJourneysResponse>(res);
       if (data.message) return null;
       return data.journeys?.[0] ?? null;
     }

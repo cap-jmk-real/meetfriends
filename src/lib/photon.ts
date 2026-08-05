@@ -1,4 +1,5 @@
 import { BERLIN_BBOX, isInBerlin } from "./berlin";
+import { readResponseJson } from "./httpJson";
 import type { GeocodeHit } from "./types";
 
 type PhotonFeature = {
@@ -50,7 +51,7 @@ export async function geocodeBerlin(query: string): Promise<GeocodeHit[]> {
     throw new Error(`Geocoding failed (${res.status})`);
   }
 
-  const data = (await res.json()) as { features?: PhotonFeature[] };
+  const data = await readResponseJson<{ features?: PhotonFeature[] }>(res);
   const hits: GeocodeHit[] = [];
 
   for (const f of data.features ?? []) {

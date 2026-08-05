@@ -9,8 +9,16 @@ import { fetchVenues } from "./overpass";
 import { rankCandidates, scoreCandidate } from "./scoring";
 import type { RankedPlace, SearchInput, SearchResult, Venue } from "./types";
 
-const CANDIDATE_CAP = 12;
+const CANDIDATE_CAP = 8;
+const MAX_BVG_MATRIX_CELLS = 48;
 const RESULT_LIMIT = 10;
+
+function candidateCapForGroup(peopleCount: number): number {
+  return Math.min(
+    CANDIDATE_CAP,
+    Math.max(6, Math.floor(MAX_BVG_MATRIX_CELLS / peopleCount)),
+  );
+}
 
 function groupCenter(people: { lat: number; lng: number }[]) {
   return {
@@ -19,13 +27,17 @@ function groupCenter(people: { lat: number; lng: number }[]) {
   };
 }
 
-function pickCandidates(venues: Venue[], center: { lat: number; lng: number }) {
+function pickCandidates(
+  venues: Venue[],
+  center: { lat: number; lng: number },
+  peopleCount: number,
+) {
   return [...venues]
     .sort(
       (a, b) =>
         haversineMeters(center, a) - haversineMeters(center, b),
     )
-    .slice(0, CANDIDATE_CAP);
+    .slice(0, candidateCapForGroup(peopleCount));
 }
 
 export async function runMeetupSearch(
@@ -71,7 +83,7 @@ export async function runMeetupSearch(
     usable = kept;
   }
 
-  const candidates = pickCandidates(usable, center);
+  const candidates = pickCandidates(usable, center, input.people.length);
   if (candidates.length === 0) {
     return {
       places: [],

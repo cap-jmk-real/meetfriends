@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { PERSON_COLORS } from "@/lib/colors";
 import type { GeocodeHit, PersonInput } from "@/lib/types";
+import { readClientJson } from "@/lib/clientApi";
 
 type Props = {
   people: PersonInput[];
@@ -27,7 +28,7 @@ export function PeopleEditor({
     setSearching(true);
     try {
       const res = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`);
-      const data = await res.json();
+      const data = await readClientJson<{ hits?: GeocodeHit[]; error?: string }>(res);
       if (!res.ok) throw new Error(data.error || "Search failed");
       setHits(data.hits ?? []);
       if ((data.hits ?? []).length === 0) {
