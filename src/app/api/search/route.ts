@@ -14,7 +14,9 @@ export async function POST(request: Request) {
       message.includes("at least") ||
       message.includes("Invalid")
         ? 400
-        : 502;
+        : message.includes("Overpass")
+          ? 503
+          : 502;
     return NextResponse.json({ error: message }, { status });
   }
 }

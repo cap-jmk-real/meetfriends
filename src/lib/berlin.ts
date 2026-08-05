@@ -22,6 +22,10 @@ export type BBox = {
   east: number;
 };
 
+/** Max venue search radius from the group centroid (~5 km). */
+const MAX_SEARCH_LAT_SPAN = 0.045;
+const MAX_SEARCH_LNG_SPAN = 0.065;
+
 /** Build a padded search region around people, clamped to Berlin. */
 export function searchRegionFromPeople(
   points: { lat: number; lng: number }[],
@@ -40,13 +44,17 @@ export function searchRegionFromPeople(
   const centerLng = (west + east) / 2;
 
   // Expand toward center so tight pairs still get mid-city candidates
-  const latSpan = Math.max(north - south, padDegrees * 2);
-  const lngSpan = Math.max(east - west, padDegrees * 2);
+  let latSpan = Math.max(north - south, padDegrees * 2);
+  let lngSpan = Math.max(east - west, padDegrees * 2);
 
-  south = centerLat - latSpan / 2 - padDegrees;
-  north = centerLat + latSpan / 2 + padDegrees;
-  west = centerLng - lngSpan / 2 - padDegrees;
-  east = centerLng + lngSpan / 2 + padDegrees;
+  // Cap span so spread-out groups don't query half of Berlin (Overpass 504s).
+  latSpan = Math.min(latSpan + padDegrees * 2, MAX_SEARCH_LAT_SPAN);
+  lngSpan = Math.min(lngSpan + padDegrees * 2, MAX_SEARCH_LNG_SPAN);
+
+  south = centerLat - latSpan / 2;
+  north = centerLat + latSpan / 2;
+  west = centerLng - lngSpan / 2;
+  east = centerLng + lngSpan / 2;
 
   return {
     south: Math.max(south, BERLIN_BBOX.south),

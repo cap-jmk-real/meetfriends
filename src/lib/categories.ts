@@ -9,47 +9,33 @@ export const VENUE_CATEGORIES: VenueCategory[] = [
   {
     id: "cafe",
     label: "Cafés",
-    overpassFilters: ['node["amenity"="cafe"]', 'way["amenity"="cafe"]'],
+    overpassFilters: ['nwr["amenity"="cafe"]["name"]'],
   },
   {
     id: "park",
     label: "Parks",
+    // Skip relations — large park polygons time out public Overpass mirrors.
     overpassFilters: [
-      'node["leisure"="park"]',
-      'way["leisure"="park"]',
-      'relation["leisure"="park"]',
+      'node["leisure"="park"]["name"]',
+      'way["leisure"="park"]["name"]',
     ],
   },
   {
     id: "bar",
     label: "Bars",
-    overpassFilters: [
-      'node["amenity"="bar"]',
-      'way["amenity"="bar"]',
-      'node["amenity"="pub"]',
-      'way["amenity"="pub"]',
-    ],
+    overpassFilters: ['nwr["amenity"~"bar|pub"]["name"]'],
   },
   {
     id: "restaurant",
     label: "Restaurants",
-    overpassFilters: [
-      'node["amenity"="restaurant"]',
-      'way["amenity"="restaurant"]',
-    ],
+    overpassFilters: ['nwr["amenity"="restaurant"]["name"]'],
   },
   {
     id: "cultural",
     label: "Cultural",
     overpassFilters: [
-      'node["tourism"="museum"]',
-      'way["tourism"="museum"]',
-      'node["tourism"="gallery"]',
-      'way["tourism"="gallery"]',
-      'node["tourism"="attraction"]',
-      'way["tourism"="attraction"]',
-      'node["place"="square"]',
-      'way["place"="square"]',
+      'nwr["tourism"~"museum|gallery|attraction"]["name"]',
+      'nwr["place"="square"]["name"]',
     ],
   },
 ];

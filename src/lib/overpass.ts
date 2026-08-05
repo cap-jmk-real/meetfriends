@@ -11,6 +11,26 @@ type OverpassElement = {
   tags?: Record<string, string>;
 };
 
+const DEFAULT_OVERPASS_ENDPOINTS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+];
+
+const USER_AGENT = "MeetFriends/1.0 (personal; github.com/cap-jmk-real/meetfriends)";
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function overpassEndpoints(): string[] {
+  const primary = process.env.OVERPASS_URL?.trim();
+  if (!primary) return [...DEFAULT_OVERPASS_ENDPOINTS];
+  return [
+    primary,
+    ...DEFAULT_OVERPASS_ENDPOINTS.filter((url) => url !== primary),
+  ];
+}
+
 function categoryIdForTags(tags: Record<string, string>): string | null {
   if (tags.amenity === "cafe") return "cafe";
   if (tags.leisure === "park") return "park";
@@ -27,48 +47,82 @@ function categoryIdForTags(tags: Record<string, string>): string | null {
   return null;
 }
 
-export async function fetchVenues(
-  bbox: BBox,
-  categoryIds: string[],
-): Promise<Venue[]> {
+function buildQuery(bbox: BBox, categoryIds: string[]): string | null {
   const filters: string[] = [];
   for (const id of categoryIds) {
     const cat = categoryById(id);
     if (!cat) continue;
     filters.push(...cat.overpassFilters);
   }
-  if (filters.length === 0) return [];
+  if (filters.length === 0) return null;
 
   const bboxStr = `${bbox.south},${bbox.west},${bbox.north},${bbox.east}`;
-  const union = filters
-    .map((f) => `${f}(${bboxStr});`)
-    .join("\n  ");
+  const union = filters.map((f) => `${f}(${bboxStr});`).join("\n  ");
 
-  const query = `
+  return `
 [out:json][timeout:25];
 (
   ${union}
 );
 out center tags;
 `.trim();
+}
 
-  const endpoint =
-    process.env.OVERPASS_URL ?? "https://overpass-api.de/api/interpreter";
+async function postOverpass(query: string): Promise<{ elements?: OverpassElement[] }> {
+  const endpoints = overpassEndpoints();
+  let lastError = "Overpass failed";
 
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      "User-Agent": "MeetFriends/1.0 (personal)",
-    },
-    body: `data=${encodeURIComponent(query)}`,
-  });
+  for (const endpoint of endpoints) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 35_000);
 
-  if (!res.ok) {
-    throw new Error(`Overpass failed (${res.status})`);
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": USER_AGENT,
+          },
+          body: `data=${encodeURIComponent(query)}`,
+          signal: controller.signal,
+        });
+
+        if (res.ok) {
+          return (await res.json()) as { elements?: OverpassElement[] };
+        }
+
+        lastError = `Overpass failed (${res.status})`;
+        if (res.status === 429 || res.status >= 500) {
+          await sleep(750 * (attempt + 1));
+          continue;
+        }
+        break;
+      } catch (err) {
+        lastError =
+          err instanceof Error && err.name === "AbortError"
+            ? "Overpass timed out"
+            : err instanceof Error
+              ? err.message
+              : "Overpass failed";
+        await sleep(750 * (attempt + 1));
+      } finally {
+        clearTimeout(timer);
+      }
+    }
   }
 
-  const data = (await res.json()) as { elements?: OverpassElement[] };
+  throw new Error(lastError);
+}
+
+export async function fetchVenues(
+  bbox: BBox,
+  categoryIds: string[],
+): Promise<Venue[]> {
+  const query = buildQuery(bbox, categoryIds);
+  if (!query) return [];
+
+  const data = await postOverpass(query);
   const venues: Venue[] = [];
   const seen = new Set<string>();
 
