@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isInBerlin } from "@/lib/berlin";
-import { transitDirections } from "@/lib/googleMaps";
+import { transitDirections } from "@/lib/bvgTransit";
 import type { PersonInput } from "@/lib/types";
 
 export async function POST(request: Request) {

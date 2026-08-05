@@ -55,8 +55,8 @@ A password-protected web app for friends in Berlin: enter everyone’s locations
 | Geocoding / search | Photon (OSM-based), Berlin-biased | Restrict results to Berlin bounding box |
 | Map tiles | OSM-compatible tiles via MapLibre | Respect tile usage policy |
 | Venues + hours | Overpass API (OSM) | Filter by category tags; read `opening_hours` |
-| Travel times (batch) | Google Distance Matrix | `mode=transit`; departure = meet time or now; used to score candidates |
-| Route on select | Google Directions | Same mode/time; polyline + summary when user taps a place |
+| Travel times (batch) | BVG transport.rest (`v6.bvg.transport.rest`) | Free HAFAS wrapper; transit + walking; no API key |
+| Route on select | Same BVG journeys API (`polylines=true`) | Line from stop/shape points |
 
 ### Search algorithm
 
@@ -102,8 +102,7 @@ Multi-select mapped to OSM tags (exact tag mapping finalized in implementation):
 
 - `APP_PASSWORD` — shared gate
 - `SESSION_SECRET` — cookie signing
-- `GOOGLE_MAPS_API_KEY` — server-only routing
-- Optional: Overpass endpoint override, tile URL, Berlin bbox constants
+- Optional: Overpass endpoint override, BVG API base, tile URL, Berlin bbox constants
 
 ## Out of scope (v1)
 

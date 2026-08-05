@@ -4,12 +4,12 @@ import {
   searchRegionFromPeople,
 } from "./berlin";
 import { hoursStatus } from "./openingHours";
-import { transitMatrix } from "./googleMaps";
+import { transitMatrix } from "./bvgTransit";
 import { fetchVenues } from "./overpass";
 import { rankCandidates, scoreCandidate } from "./scoring";
 import type { RankedPlace, SearchInput, SearchResult, Venue } from "./types";
 
-const CANDIDATE_CAP = 25;
+const CANDIDATE_CAP = 12;
 const RESULT_LIMIT = 10;
 
 function groupCenter(people: { lat: number; lng: number }[]) {
