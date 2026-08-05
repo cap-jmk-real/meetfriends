@@ -172,7 +172,7 @@ export async function transitMatrix(
     }
   }
 
-  await mapPool(jobs, 4, async ({ oi, di }) => {
+  await mapPool(jobs, 6, async ({ oi, di }) => {
     try {
       const journey = await fetchBestJourney(
         origins[oi],

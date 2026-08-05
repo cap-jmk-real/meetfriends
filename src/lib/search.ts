@@ -9,8 +9,8 @@ import { fetchVenues } from "./overpass";
 import { rankCandidates, scoreCandidate } from "./scoring";
 import type { RankedPlace, SearchInput, SearchResult, Venue } from "./types";
 
-const CANDIDATE_CAP = 8;
-const MAX_BVG_MATRIX_CELLS = 48;
+const CANDIDATE_CAP = 6;
+const MAX_BVG_MATRIX_CELLS = 30;
 const RESULT_LIMIT = 10;
 
 function candidateCapForGroup(peopleCount: number): number {
