@@ -50,6 +50,24 @@ function categoryIdForTags(tags: Record<string, string>): string | null {
   return null;
 }
 
+export function addressFromTags(tags: Record<string, string>): string | undefined {
+  const street = tags["addr:street"]?.trim();
+  const number = tags["addr:housenumber"]?.trim();
+  const postcode = tags["addr:postcode"]?.trim();
+  const city = tags["addr:city"]?.trim();
+
+  const line1 =
+    street && number
+      ? `${street} ${number}`
+      : street
+        ? street
+        : number;
+  const line2 = [postcode, city].filter(Boolean).join(" ");
+
+  const parts = [line1, line2].filter(Boolean);
+  return parts.length > 0 ? parts.join(", ") : undefined;
+}
+
 function buildQuery(bbox: BBox, categoryIds: string[]): string | null {
   const filters: string[] = [];
   for (const id of categoryIds) {
@@ -162,6 +180,7 @@ function parseVenueElements(
       lng,
       categoryId,
       openingHours: tags.opening_hours,
+      address: addressFromTags(tags),
     });
   }
 

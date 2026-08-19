@@ -30,6 +30,7 @@ export type Venue = {
   lng: number;
   categoryId: string;
   openingHours?: string;
+  address?: string;
 };
 
 export type HoursStatus = "open" | "closed" | "unknown";
@@ -68,6 +69,7 @@ export type RankedPlace = {
   avgSeconds: number;
   hoursStatus?: HoursStatus;
   clusterId?: string;
+  address?: string;
 };
 
 export type SearchInput = {

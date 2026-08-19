@@ -6,7 +6,7 @@ import {
 import { hoursStatus } from "./openingHours";
 import { transitMatrix } from "./bvgTransit";
 import { fetchVenues } from "./overpass";
-import { reverseGeocodeBatch } from "./photon";
+import { reverseGeocodeAddressBatch, reverseGeocodeBatch } from "./photon";
 import {
   ALL_CLUSTER_ID,
   clusterVenues,
@@ -240,6 +240,7 @@ export async function runMeetupSearch(
       timesSeconds: times,
       maxSeconds: score.maxSeconds,
       avgSeconds: score.avgSeconds,
+      address: venue.address,
     };
 
     if (meetAt && !input.ignoreHours) {
@@ -254,6 +255,25 @@ export async function runMeetupSearch(
   }
 
   const places = rankCandidates(scored).slice(0, RESULT_LIMIT);
+
+  const missingAddress = places.filter((p) => !p.address);
+  if (missingAddress.length > 0) {
+    const labels = await reverseGeocodeAddressBatch(
+      missingAddress.map((p) => ({ lat: p.lat, lng: p.lng })),
+    );
+    missingAddress.forEach((p, i) => {
+      const label = labels[i];
+      if (!label) {
+        p.address = p.name ? `${p.name}, Berlin` : undefined;
+        return;
+      }
+      const parts = label
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      p.address = parts.length <= 1 ? `${p.name}, ${label}` : label;
+    });
+  }
 
   return {
     places,

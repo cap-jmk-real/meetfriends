@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { categoryById } from "@/lib/categories";
 import { formatDuration } from "@/lib/scoring";
 import type { Cluster, PersonInput, RankedPlace } from "@/lib/types";
@@ -22,6 +23,18 @@ export function ResultsList({
   onSelect,
   meetAtApplied,
 }: Props) {
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  async function copyAddress(id: string, address: string) {
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1600);
+    } catch {
+      // Clipboard unavailable — selecting the row is still fine.
+    }
+  }
+
   if (places.length === 0) {
     return (
       <p className="text-sm text-[#7a7368]">
@@ -40,13 +53,17 @@ export function ResultsList({
           : undefined;
         return (
           <li key={place.id}>
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               onClick={() => onSelect(place.id)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") onSelect(place.id);
+              }}
               className={
                 selected
-                  ? "w-full border border-[#1a1a1a] bg-[#fff8e7] px-3 py-2 text-left"
-                  : "w-full border border-[#cfc8bc] bg-white/70 px-3 py-2 text-left hover:border-[#1a1a1a]"
+                  ? "w-full cursor-pointer border border-[#1a1a1a] bg-[#fff8e7] px-3 py-2 text-left"
+                  : "w-full cursor-pointer border border-[#cfc8bc] bg-white/70 px-3 py-2 text-left hover:border-[#1a1a1a]"
               }
             >
               <div className="flex items-baseline justify-between gap-2">
@@ -71,6 +88,24 @@ export function ResultsList({
                   </span>
                 )}
               </div>
+              {place.address && (
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate text-xs text-[#5c564c]">
+                    {place.address}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (place.address) void copyAddress(place.id, place.address);
+                    }}
+                    className="shrink-0 text-xs font-medium text-[#1f6f8b] underline-offset-2 hover:underline disabled:opacity-50"
+                    disabled={copiedId === place.id}
+                  >
+                    {copiedId === place.id ? "Copied" : "Copy address"}
+                  </button>
+                </div>
+              )}
               <ul className="mt-2 space-y-0.5">
                 {place.timesSeconds.map((t, i) => (
                   <li key={people[i]?.id ?? i} className="flex items-center gap-2 text-xs">
@@ -86,7 +121,7 @@ export function ResultsList({
                   </li>
                 ))}
               </ul>
-            </button>
+            </div>
           </li>
         );
       })}
