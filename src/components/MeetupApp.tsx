@@ -135,8 +135,29 @@ export function MeetupApp() {
       });
       const data = await readClientJson<SearchResult & { error?: string }>(res);
       if (!res.ok) throw new Error(data.error || "Search failed");
-      setResult(data as SearchResult);
-      if ((data as SearchResult).places.length === 0) {
+
+      const loadingMore = moreOverride !== undefined && moreOverride > (more);
+      const prevPlaces = result?.places ?? [];
+
+      if (loadingMore) {
+        const newPlaces = (data as SearchResult).places;
+        const existing = new Set(prevPlaces.map((p) => p.id));
+        setResult({
+          ...(data as SearchResult),
+          places: [
+            ...prevPlaces,
+            ...newPlaces.filter((p) => !existing.has(p.id)),
+          ],
+        });
+      } else {
+        setResult(data as SearchResult);
+      }
+
+      const shownCount = loadingMore
+        ? prevPlaces.length + (data as SearchResult).places.length
+        : (data as SearchResult).places.length;
+
+      if (shownCount === 0) {
         setError(
           ignoreHours
             ? "No suitable places found in the search area."
