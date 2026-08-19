@@ -21,11 +21,16 @@ export function directionsUrl(
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
-export function placeUrl(place: { lat: number; lng: number }): string {
-  const params = new URLSearchParams({
-    q: `${place.lat},${place.lng}`,
-  });
-  return `https://www.google.com/maps/?${params.toString()}`;
+export function placeUrl(place: {
+  lat: number;
+  lng: number;
+  name?: string;
+  address?: string;
+}): string {
+  const query = place.address
+    ? [place.name, place.address].filter(Boolean).join(", ")
+    : `${place.lat},${place.lng}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
 function fmt(v: number) {
@@ -36,13 +41,13 @@ export function GoogleMapsPreview({
   place,
   origin,
 }: {
-  place: { lat: number; lng: number; name: string };
+  place: { lat: number; lng: number; name: string; address?: string };
   origin?: LatLng;
 }) {
   const dest = { lat: place.lat, lng: place.lng };
   const link = origin
     ? directionsUrl(dest, { origin, travelmode: "transit" })
-    : placeUrl(dest);
+    : placeUrl(place);
   return (
     <div className="mt-3">
       <a

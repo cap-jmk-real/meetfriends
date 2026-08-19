@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { categoryById } from "@/lib/categories";
 import { formatDuration } from "@/lib/scoring";
+import { placeUrl } from "./GoogleMapsPreview";
 import type { Cluster, PersonInput, RankedPlace } from "@/lib/types";
 import { PERSON_COLORS } from "@/lib/colors";
 
@@ -93,17 +94,28 @@ export function ResultsList({
                   <span className="min-w-0 truncate text-xs text-[#5c564c]">
                     {place.address}
                   </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (place.address) void copyAddress(place.id, place.address);
-                    }}
-                    className="shrink-0 text-xs font-medium text-[#1f6f8b] underline-offset-2 hover:underline disabled:opacity-50"
-                    disabled={copiedId === place.id}
-                  >
-                    {copiedId === place.id ? "Copied" : "Copy address"}
-                  </button>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <a
+                      href={placeUrl(place)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-xs font-medium text-[#1f6f8b] underline-offset-2 hover:underline"
+                    >
+                      Maps
+                    </a>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (place.address) void copyAddress(place.id, place.address);
+                      }}
+                      className="text-xs font-medium text-[#1f6f8b] underline-offset-2 hover:underline disabled:opacity-50"
+                      disabled={copiedId === place.id}
+                    >
+                      {copiedId === place.id ? "Copied" : "Copy"}
+                    </button>
+                  </div>
                 </div>
               )}
               <ul className="mt-2 space-y-0.5">
