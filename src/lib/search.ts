@@ -26,10 +26,7 @@ import type {
   Venue,
 } from "./types";
 
-const CANDIDATE_CAP = 4;
-const MAX_BVG_MATRIX_CELLS = 12;
 const RESULT_LIMIT = 10;
-const HAIVERSINE_POOL_FACTOR = 3;
 const CACHE_TTL_MS = 120_000;
 const CLUSTER_EPS_METERS = 1400;
 
@@ -41,12 +38,33 @@ type CachedVenues = {
   ts: number;
 };
 
+type Scale = {
+  cap: number;
+  poolFactor: number;
+  matrixCells: number;
+  maxMore: number;
+};
+
+// Progressive "load more" tiers: each step evaluates more candidates and
+// relaxes the near-the-center bias so farther results can appear.
+const MORE_TIERS: Scale[] = [
+  { cap: 4, poolFactor: 3, matrixCells: 12, maxMore: 1 },
+  { cap: 6, poolFactor: 4, matrixCells: 18, maxMore: 2 },
+  { cap: 9, poolFactor: 5, matrixCells: 24, maxMore: 3 },
+  { cap: 12, poolFactor: 6, matrixCells: 30, maxMore: 3 },
+];
+
+function scaleForMore(more: number): Scale {
+  const tier = Math.max(0, Math.min(more, MORE_TIERS.length - 1));
+  return MORE_TIERS[tier];
+}
+
 const cache = new Map<string, CachedVenues>();
 
-function candidateCapForGroup(peopleCount: number): number {
+function candidateCapForGroup(peopleCount: number, scale: Scale): number {
   return Math.min(
-    CANDIDATE_CAP,
-    Math.max(4, Math.floor(MAX_BVG_MATRIX_CELLS / peopleCount)),
+    scale.cap,
+    Math.max(2, Math.floor(scale.matrixCells / peopleCount)),
   );
 }
 
@@ -61,9 +79,10 @@ function pickCandidates(
   venues: Venue[],
   people: { lat: number; lng: number }[],
   center: { lat: number; lng: number },
+  scale: Scale,
 ) {
-  const cap = candidateCapForGroup(people.length);
-  const poolSize = Math.min(venues.length, cap * HAIVERSINE_POOL_FACTOR);
+  const cap = candidateCapForGroup(people.length, scale);
+  const poolSize = Math.min(venues.length, cap * scale.poolFactor);
 
   const pool = [...venues]
     .sort(
@@ -181,6 +200,8 @@ export async function runMeetupSearch(
   const { usable, clusters, clusterOf, filteredClosed } =
     await getClusteredVenues(input, bbox);
 
+  const scale = scaleForMore(input.more ?? 0);
+
   const activeCluster =
     input.clusterId && input.clusterId !== ALL_CLUSTER_ID
       ? input.clusterId
@@ -195,6 +216,7 @@ export async function runMeetupSearch(
     pool,
     input.people,
     groupCenter(input.people),
+    scale,
   );
 
   if (candidates.length === 0) {
@@ -205,6 +227,7 @@ export async function runMeetupSearch(
         candidateCount: 0,
         filteredClosed,
         meetAtApplied: Boolean(meetAt && !input.ignoreHours),
+        canLoadMore: true,
       },
     };
   }
@@ -294,6 +317,7 @@ export async function runMeetupSearch(
       candidateCount: candidates.length,
       filteredClosed,
       meetAtApplied: Boolean(meetAt && !input.ignoreHours),
+      canLoadMore: (input.more ?? 0) < MORE_TIERS.length - 1,
     },
   };
 }

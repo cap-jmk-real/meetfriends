@@ -78,6 +78,7 @@ export type SearchInput = {
   meetAt?: string;
   ignoreHours?: boolean;
   clusterId?: string;
+  more?: number;
 };
 
 export type SearchResult = {
@@ -87,6 +88,7 @@ export type SearchResult = {
     candidateCount: number;
     filteredClosed: number;
     meetAtApplied: boolean;
+    canLoadMore: boolean;
   };
 };
 

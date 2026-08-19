@@ -35,6 +35,8 @@ export function MeetupApp() {
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [routes, setRoutes] = useState<RouteLeg[]>([]);
   const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
+  const [more, setMore] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const hydratedRef = useRef(false);
@@ -108,8 +110,13 @@ export function MeetupApp() {
     [pinDropMode],
   );
 
-  async function findPlaces(ignoreHours = false, clusterOverride?: string | null) {
+  async function findPlaces(
+    ignoreHours = false,
+    clusterOverride?: string | null,
+    moreOverride?: number,
+  ) {
     setError(null);
+    const activeMore = moreOverride ?? more;
     setLoading(true);
     setRoutes([]);
     setSelectedPlaceId(null);
@@ -122,6 +129,7 @@ export function MeetupApp() {
           categoryIds: categories,
           meetAt: meetAt || undefined,
           ignoreHours,
+          more: activeMore,
           clusterId: clusterOverride !== undefined ? clusterOverride ?? undefined : selectedClusterId ?? undefined,
         }),
       });
@@ -147,7 +155,20 @@ export function MeetupApp() {
 
   async function selectCluster(clusterId: string | null) {
     setSelectedClusterId(clusterId);
+    setMore(0);
     await findPlaces(false, clusterId);
+  }
+
+  async function loadMore() {
+    if (!result?.meta.canLoadMore) return;
+    const next = more + 1;
+    setMore(next);
+    setLoadingMore(true);
+    try {
+      await findPlaces(false, undefined, next);
+    } finally {
+      setLoadingMore(false);
+    }
   }
 
   async function selectPlace(place: RankedPlace) {
@@ -270,7 +291,10 @@ export function MeetupApp() {
             <button
               type="button"
               disabled={loading || people.length === 0 || categories.length === 0}
-              onClick={() => findPlaces(false)}
+              onClick={() => {
+                setMore(0);
+                void findPlaces(false);
+              }}
               className="bg-[#1a1a1a] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-40"
             >
               {loading ? "Searching…" : "Find places"}
@@ -343,6 +367,22 @@ export function MeetupApp() {
                 if (place) void selectPlace(place);
               }}
             />
+            {places.length > 0 && result?.meta.canLoadMore && (
+              <div className="mt-3">
+                <button
+                  type="button"
+                  disabled={loading || loadingMore}
+                  onClick={() => void loadMore()}
+                  className="w-full border border-[#1a1a1a] bg-white/80 px-3 py-2 text-sm text-[#1a1a1a] hover:bg-white disabled:opacity-40"
+                >
+                  {loadingMore
+                    ? "Loading more…"
+                    : more === 0
+                      ? `Load more (${result.meta.candidateCount} shown)`
+                      : "Load more"}
+                </button>
+              </div>
+            )}
           </section>
 
           {selectedPlace && (
