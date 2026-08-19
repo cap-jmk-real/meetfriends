@@ -23,6 +23,7 @@ type Props = {
   selectedPlaceId: string | null;
   routes: RouteLeg[];
   pinDropMode: boolean;
+  selectedClusterId?: string | null;
   onMapClick: (lat: number, lng: number) => void;
 };
 
@@ -32,6 +33,7 @@ export function MapView({
   selectedPlaceId,
   routes,
   pinDropMode,
+  selectedClusterId,
   onMapClick,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -127,11 +129,15 @@ export function MapView({
           ? "mf-place-marker mf-place-marker--selected"
           : "mf-place-marker";
       el.title = place.name;
+      if (selectedClusterId) {
+        const inCluster = (place.clusterId ?? null) === selectedClusterId;
+        el.style.opacity = inCluster ? "1" : "0.35";
+      }
       return new Marker({ element: el })
         .setLngLat([place.lng, place.lat])
         .addTo(map);
     });
-  }, [places, selectedPlaceId]);
+  }, [places, selectedPlaceId, selectedClusterId]);
 
   useEffect(() => {
     const map = mapRef.current;

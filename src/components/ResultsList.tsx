@@ -2,12 +2,13 @@
 
 import { categoryById } from "@/lib/categories";
 import { formatDuration } from "@/lib/scoring";
-import type { PersonInput, RankedPlace } from "@/lib/types";
+import type { Cluster, PersonInput, RankedPlace } from "@/lib/types";
 import { PERSON_COLORS } from "@/lib/colors";
 
 type Props = {
   places: RankedPlace[];
   people: PersonInput[];
+  clusters?: Cluster[];
   selectedPlaceId: string | null;
   onSelect: (id: string) => void;
   meetAtApplied: boolean;
@@ -16,6 +17,7 @@ type Props = {
 export function ResultsList({
   places,
   people,
+  clusters = [],
   selectedPlaceId,
   onSelect,
   meetAtApplied,
@@ -33,6 +35,9 @@ export function ResultsList({
       {places.map((place, index) => {
         const selected = place.id === selectedPlaceId;
         const cat = categoryById(place.categoryId);
+        const clusterName = place.clusterId
+          ? clusters.find((c) => c.id === place.clusterId)?.name
+          : undefined;
         return (
           <li key={place.id}>
             <button
@@ -54,6 +59,7 @@ export function ResultsList({
               </div>
               <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#5c564c]">
                 <span>{cat?.label ?? place.categoryId}</span>
+                {clusterName && <span>· {clusterName}</span>}
                 <span>avg {formatDuration(place.avgSeconds)}</span>
                 {meetAtApplied && place.hoursStatus && (
                   <span>

@@ -12,8 +12,12 @@ Find fair meetup spots in Berlin. Enter everyone’s locations, pick venue categ
 - Map pin / address search / GPS for each person
 - Multi-select venue categories (cafés, parks, bars, …)
 - Optional meet time with opening-hours filter
+- Neighborhood clusters of results — pick a cluster to focus the list and map
 - Fairness ranking: minimize the worst travel time, then the average
 - Per-person transit routes on the map
+- Collapsible per-person travel details: walk vs transit split, line changes, and suggested "leave by" times for transit and walking when a meet time is set
+- Google Maps preview + directions link per place (inline embed when `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY` is set)
+- Shareable links: the current people/categories/meet-time setup is encoded into the URL and restored on open
 
 ## Stack
 
@@ -42,6 +46,7 @@ Open [http://localhost:3000](http://localhost:3000) and log in with `APP_PASSWOR
 | `SESSION_SECRET` | yes | Long random string for signing the session cookie |
 | `OVERPASS_URL` | no | Overpass interpreter override |
 | `BVG_API_BASE` | no | Defaults to `https://v6.bvg.transport.rest` |
+| `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY` | no | Google Maps Embed API key for an inline map preview (restrict to your hostname); without it a plain Google Maps link is shown |
 
 ## Docker
 

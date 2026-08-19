@@ -1,11 +1,21 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CategoryPicker } from "./CategoryPicker";
 import { PeopleEditor } from "./PeopleEditor";
 import { ResultsList } from "./ResultsList";
-import type { PersonInput, RankedPlace, RouteLeg, SearchResult } from "@/lib/types";
+import { TravelDetails } from "./TravelDetails";
+import { decodeState, encodeState } from "@/lib/share";
+import type {
+  Cluster,
+  PersonInput,
+  RankedPlace,
+  RouteLeg,
+  SearchResult,
+  ShareMeetupState,
+} from "@/lib/types";
 import { readClientJson } from "@/lib/clientApi";
 
 const MapView = dynamic(
@@ -14,6 +24,7 @@ const MapView = dynamic(
 );
 
 export function MeetupApp() {
+  const router = useRouter();
   const [people, setPeople] = useState<PersonInput[]>([]);
   const [categories, setCategories] = useState<string[]>(["cafe", "park"]);
   const [meetAt, setMeetAt] = useState("");
@@ -23,6 +34,62 @@ export function MeetupApp() {
   const [result, setResult] = useState<SearchResult | null>(null);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [routes, setRoutes] = useState<RouteLeg[]>([]);
+  const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const hydratedRef = useRef(false);
+  const autoSearchRef = useRef(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("s");
+    const state = token ? decodeState(token) : null;
+    if (state && state.people.length > 0) {
+      autoSearchRef.current = true;
+      setTimeout(() => {
+        setPeople(
+          state.people.map((p) => ({
+            id: crypto.randomUUID(),
+            name: p.name,
+            lat: p.lat,
+            lng: p.lng,
+          })),
+        );
+        setCategories(state.categories.length > 0 ? state.categories : ["cafe", "park"]);
+        setMeetAt(state.meetAt);
+      }, 0);
+    }
+    hydratedRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    if (!autoSearchRef.current) return;
+    autoSearchRef.current = false;
+    if (people.length > 0 && categories.length > 0) {
+      void findPlaces(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [people, categories]);
+
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    const timer = setTimeout(() => {
+      const url = new URL(window.location.href);
+      const state: ShareMeetupState = {
+        people: people.map((p) => ({
+          name: p.name,
+          lat: p.lat,
+          lng: p.lng,
+        })),
+        categories,
+        meetAt,
+      };
+      url.searchParams.set("s", encodeState(state));
+      window.history.replaceState(null, "", url.toString());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [people, categories, meetAt]);
 
   const onMapClick = useCallback(
     (lat: number, lng: number) => {
@@ -41,7 +108,7 @@ export function MeetupApp() {
     [pinDropMode],
   );
 
-  async function findPlaces(ignoreHours = false) {
+  async function findPlaces(ignoreHours = false, clusterOverride?: string | null) {
     setError(null);
     setLoading(true);
     setRoutes([]);
@@ -55,6 +122,7 @@ export function MeetupApp() {
           categoryIds: categories,
           meetAt: meetAt || undefined,
           ignoreHours,
+          clusterId: clusterOverride !== undefined ? clusterOverride ?? undefined : selectedClusterId ?? undefined,
         }),
       });
       const data = await readClientJson<SearchResult & { error?: string }>(res);
@@ -75,6 +143,11 @@ export function MeetupApp() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function selectCluster(clusterId: string | null) {
+    setSelectedClusterId(clusterId);
+    await findPlaces(false, clusterId);
   }
 
   async function selectPlace(place: RankedPlace) {
@@ -100,10 +173,27 @@ export function MeetupApp() {
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
-    window.location.href = "/login";
+    router.replace("/login");
+    router.refresh();
+  }
+
+  async function copyShareLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setError("Could not copy the link");
+    }
   }
 
   const places = result?.places ?? [];
+  const clusters = result?.clusters ?? [];
+  const selectedPlace = places.find((p) => p.id === selectedPlaceId) ?? null;
+
+  function clusterCount(cluster: Cluster): number {
+    return places.filter((p) => p.clusterId === cluster.id).length;
+  }
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-[#e8e2d6]">
@@ -113,6 +203,7 @@ export function MeetupApp() {
         selectedPlaceId={selectedPlaceId}
         routes={routes}
         pinDropMode={pinDropMode}
+        selectedClusterId={selectedClusterId}
         onMapClick={onMapClick}
       />
 
@@ -124,13 +215,23 @@ export function MeetupApp() {
             </p>
             <p className="text-xs text-white/70">Fair meetups in Berlin</p>
           </div>
-          <button
-            type="button"
-            onClick={logout}
-            className="text-xs text-white/80 underline-offset-2 hover:underline"
-          >
-            Log out
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={copyShareLink}
+              className="text-xs text-white/80 underline-offset-2 hover:underline"
+              title="Copy a shareable link with the current setup"
+            >
+              {copied ? "Copied!" : "Share link"}
+            </button>
+            <button
+              type="button"
+              onClick={logout}
+              className="text-xs text-white/80 underline-offset-2 hover:underline"
+            >
+              Log out
+            </button>
+          </div>
         </header>
 
         <aside className="pointer-events-auto max-h-[58vh] overflow-y-auto border-t border-[#cfc8bc] bg-[#f7f2e9]/95 p-4 shadow-[0_-8px_30px_rgba(0,0,0,0.12)] backdrop-blur md:max-h-[calc(100dvh-5rem)] md:w-96 md:border md:border-[#cfc8bc] md:shadow-none">
@@ -192,6 +293,41 @@ export function MeetupApp() {
             </p>
           )}
 
+          {clusters.length > 0 && (
+            <section className="mt-5 space-y-2">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#7a7368]">
+                Clusters
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => selectCluster(null)}
+                  className={
+                    selectedClusterId === null
+                      ? "border border-[#1a1a1a] bg-[#f5d76e] px-3 py-1.5 text-sm font-medium text-[#1a1a1a]"
+                      : "border border-[#cfc8bc] bg-white/80 px-3 py-1.5 text-sm text-[#4a453c] hover:border-[#1a1a1a]"
+                  }
+                >
+                  All ({places.length})
+                </button>
+                {clusters.map((cluster) => (
+                  <button
+                    key={cluster.id}
+                    type="button"
+                    onClick={() => selectCluster(cluster.id)}
+                    className={
+                      selectedClusterId === cluster.id
+                        ? "border border-[#1a1a1a] bg-[#f5d76e] px-3 py-1.5 text-sm font-medium text-[#1a1a1a]"
+                        : "border border-[#cfc8bc] bg-white/80 px-3 py-1.5 text-sm text-[#4a453c] hover:border-[#1a1a1a]"
+                    }
+                  >
+                    {cluster.name} ({clusterCount(cluster)})
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section className="mt-5 space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#7a7368]">
               Suggestions
@@ -199,6 +335,7 @@ export function MeetupApp() {
             <ResultsList
               places={places}
               people={people}
+              clusters={clusters}
               selectedPlaceId={selectedPlaceId}
               meetAtApplied={Boolean(result?.meta.meetAtApplied)}
               onSelect={(id) => {
@@ -207,6 +344,15 @@ export function MeetupApp() {
               }}
             />
           </section>
+
+          {selectedPlace && (
+            <TravelDetails
+              people={people}
+              place={selectedPlace}
+              routes={routes}
+              meetAt={meetAt}
+            />
+          )}
         </aside>
       </div>
     </div>

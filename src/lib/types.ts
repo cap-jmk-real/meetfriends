@@ -10,6 +10,13 @@ export type PersonInput = {
   lng: number;
 };
 
+export type SharedPerson = {
+  id?: string;
+  name?: string;
+  lat: number;
+  lng: number;
+};
+
 export type GeocodeHit = {
   label: string;
   lat: number;
@@ -27,6 +34,29 @@ export type Venue = {
 
 export type HoursStatus = "open" | "closed" | "unknown";
 
+export type Cluster = {
+  id: string;
+  centroid: LatLng;
+  count: number;
+  name: string;
+};
+
+export type TravelMode = "walk" | "transit";
+
+export type JourneyTimeOptions = {
+  departureTime?: Date;
+  arrivalTime?: Date;
+};
+
+export type RouteSegment = {
+  mode: TravelMode;
+  line?: string;
+  durationSeconds: number;
+  distanceMeters: number;
+  departure?: string;
+  arrival?: string;
+};
+
 export type RankedPlace = {
   id: string;
   name: string;
@@ -37,6 +67,7 @@ export type RankedPlace = {
   maxSeconds: number;
   avgSeconds: number;
   hoursStatus?: HoursStatus;
+  clusterId?: string;
 };
 
 export type SearchInput = {
@@ -44,10 +75,12 @@ export type SearchInput = {
   categoryIds: string[];
   meetAt?: string;
   ignoreHours?: boolean;
+  clusterId?: string;
 };
 
 export type SearchResult = {
   places: RankedPlace[];
+  clusters: Cluster[];
   meta: {
     candidateCount: number;
     filteredClosed: number;
@@ -61,4 +94,16 @@ export type RouteLeg = {
   distanceMeters: number;
   geometry: GeoJSON.LineString;
   summary: string;
+  segments: RouteSegment[];
+  walkingSeconds: number;
+  transitSeconds: number;
+  walkOnlySeconds: number;
+  transitLeaveBy?: string;
+  walkLeaveBy?: string;
+};
+
+export type ShareMeetupState = {
+  people: SharedPerson[];
+  categories: string[];
+  meetAt: string;
 };

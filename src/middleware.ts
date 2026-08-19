@@ -18,13 +18,15 @@ export async function middleware(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   const ok = token ? await verifySessionToken(token) : false;
 
-  if (!ok) {
+   if (!ok) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const loginUrl = request.nextUrl.clone();
+    const from = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+    const loginUrl = new URL(request.nextUrl);
     loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("from", pathname);
+    loginUrl.search = "";
+    loginUrl.searchParams.set("from", from);
     return NextResponse.redirect(loginUrl);
   }
 

@@ -64,3 +64,65 @@ export async function geocodeBerlin(query: string): Promise<GeocodeHit[]> {
 
   return hits;
 }
+
+type PhotonReverseProps = {
+  name?: string;
+  street?: string;
+  housenumber?: string;
+  suburb?: string;
+  district?: string;
+  city?: string;
+  postcode?: string;
+  state?: string;
+};
+
+function districtFrom(props: PhotonReverseProps): string | undefined {
+  return props.district ?? props.suburb ?? props.city ?? props.postcode;
+}
+
+export async function reverseGeocode(
+  lat: number,
+  lng: number,
+): Promise<string | undefined> {
+  const url = new URL("https://photon.komoot.io/reverse");
+  url.searchParams.set("lat", lat.toFixed(6));
+  url.searchParams.set("lon", lng.toFixed(6));
+  url.searchParams.set("lang", "en");
+  url.searchParams.set("limit", "1");
+
+  const res = await fetch(url.toString(), {
+    headers: { "User-Agent": "MeetFriends/1.0 (personal)" },
+    next: { revalidate: 0 },
+  });
+
+  if (!res.ok) return undefined;
+
+  const data = await readResponseJson<{
+    features?: Array<{ properties?: PhotonReverseProps }>
+  }>(res);
+
+  const props = data.features?.[0]?.properties;
+  return props ? districtFrom(props) : undefined;
+}
+
+export async function reverseGeocodeBatch(
+  points: Array<{ lat: number; lng: number }>,
+  concurrency = 4,
+): Promise<(string | undefined)[]> {
+  const results = new Array<string | undefined>(points.length);
+  let next = 0;
+  async function run() {
+    while (next < points.length) {
+      const i = next++;
+      try {
+        results[i] = await reverseGeocode(points[i].lat, points[i].lng);
+      } catch {
+        results[i] = undefined;
+      }
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, points.length) }, () => run()),
+  );
+  return results;
+}

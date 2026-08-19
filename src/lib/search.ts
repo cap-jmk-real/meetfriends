@@ -6,13 +6,38 @@ import {
 import { hoursStatus } from "./openingHours";
 import { transitMatrix } from "./bvgTransit";
 import { fetchVenues } from "./overpass";
+import { reverseGeocodeBatch } from "./photon";
+import {
+  ALL_CLUSTER_ID,
+  clusterVenues,
+  NOISE_CLUSTER_ID,
+} from "./cluster";
 import { rankCandidates, scoreCandidate } from "./scoring";
-import type { RankedPlace, SearchInput, SearchResult, Venue } from "./types";
+import type {
+  Cluster,
+  JourneyTimeOptions,
+  RankedPlace,
+  SearchInput,
+  SearchResult,
+  Venue,
+} from "./types";
 
 const CANDIDATE_CAP = 4;
 const MAX_BVG_MATRIX_CELLS = 12;
 const RESULT_LIMIT = 10;
 const HAIVERSINE_POOL_FACTOR = 3;
+const CACHE_TTL_MS = 120_000;
+const CLUSTER_EPS_METERS = 1400;
+
+type CachedVenues = {
+  usable: Venue[];
+  clusters: Cluster[];
+  clusterOf: Map<string, string>;
+  filteredClosed: number;
+  ts: number;
+};
+
+const cache = new Map<string, CachedVenues>();
 
 function candidateCapForGroup(peopleCount: number): number {
   return Math.min(
@@ -58,6 +83,73 @@ function pickCandidates(
   return ranked.slice(0, cap).map((entry) => entry.venue);
 }
 
+function cacheKey(input: SearchInput): string {
+  const people = (input.people ?? [])
+    .map((p) => [p.lat, p.lng].join(","))
+    .join("|");
+  return [
+    people,
+    input.categoryIds.join(","),
+    input.meetAt ?? "",
+    input.ignoreHours ? "1" : "0",
+  ].join("::");
+}
+
+async function buildClusteredVenues(
+  input: SearchInput,
+  bbox: { south: number; west: number; north: number; east: number },
+): Promise<CachedVenues> {
+  const venues = await fetchVenues(bbox, input.categoryIds);
+  const meetAt = input.meetAt ? new Date(input.meetAt) : undefined;
+  const ignoreHours = Boolean(input.ignoreHours);
+
+  let filteredClosed = 0;
+  const usable: Venue[] = [];
+  if (meetAt && !ignoreHours && !Number.isNaN(meetAt.getTime())) {
+    for (const v of venues) {
+      if (hoursStatus(v.openingHours, meetAt) === "closed") {
+        filteredClosed += 1;
+        continue;
+      }
+      usable.push(v);
+    }
+  } else {
+    usable.push(...venues);
+  }
+
+  const { clusters: rawClusters, clusterOf } = clusterVenues(usable, {
+    epsMeters: CLUSTER_EPS_METERS,
+  });
+
+  const names = await reverseGeocodeBatch(
+    rawClusters.map((c) => c.centroid),
+  );
+
+  const clusters: Cluster[] = rawClusters.map((c, i) => ({
+    id: c.id,
+    centroid: c.centroid,
+    count: c.count,
+    name: names[i] ?? c.name,
+  }));
+
+  return { usable, clusters, clusterOf, filteredClosed, ts: Date.now() };
+}
+
+async function getClusteredVenues(
+  input: SearchInput,
+  bbox: { south: number; west: number; north: number; east: number },
+): Promise<CachedVenues> {
+  const key = cacheKey(input);
+  const cached = cache.get(key);
+  if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
+    return cached;
+  }
+
+  const fresh = await buildClusteredVenues(input, bbox);
+  cache.set(key, fresh);
+  return fresh;
+}
+
 export async function runMeetupSearch(
   input: SearchInput,
 ): Promise<SearchResult> {
@@ -82,29 +174,29 @@ export async function runMeetupSearch(
   }
 
   const bbox = searchRegionFromPeople(input.people);
-  const venues = await fetchVenues(bbox, input.categoryIds);
-  const center = groupCenter(input.people);
+  const { usable, clusters, clusterOf, filteredClosed } =
+    await getClusteredVenues(input, bbox);
 
-  let filteredClosed = 0;
-  let usable = venues;
+  const activeCluster =
+    input.clusterId && input.clusterId !== ALL_CLUSTER_ID
+      ? input.clusterId
+      : undefined;
 
-  if (meetAt && !input.ignoreHours) {
-    const kept: Venue[] = [];
-    for (const v of venues) {
-      const status = hoursStatus(v.openingHours, meetAt);
-      if (status === "closed") {
-        filteredClosed += 1;
-        continue;
-      }
-      kept.push(v);
-    }
-    usable = kept;
-  }
+  const pool =
+    activeCluster !== undefined
+      ? usable.filter((v) => clusterOf.get(v.id) === activeCluster)
+      : usable;
 
-  const candidates = pickCandidates(usable, input.people, center);
+  const candidates = pickCandidates(
+    pool,
+    input.people,
+    groupCenter(input.people),
+  );
+
   if (candidates.length === 0) {
     return {
       places: [],
+      clusters,
       meta: {
         candidateCount: 0,
         filteredClosed,
@@ -115,7 +207,12 @@ export async function runMeetupSearch(
 
   const origins = input.people.map((p) => ({ lat: p.lat, lng: p.lng }));
   const destinations = candidates.map((c) => ({ lat: c.lat, lng: c.lng }));
-  const matrix = await transitMatrix(origins, destinations, meetAt);
+
+  const timeOpts: JourneyTimeOptions | undefined = meetAt
+    ? { arrivalTime: meetAt }
+    : undefined;
+
+  const matrix = await transitMatrix(origins, destinations, timeOpts);
 
   const scored: RankedPlace[] = [];
 
@@ -149,14 +246,18 @@ export async function runMeetupSearch(
       place.hoursStatus = hoursStatus(venue.openingHours, meetAt);
     }
 
+    const cid = clusterOf.get(venue.id);
+    if (cid && cid !== NOISE_CLUSTER_ID) {
+      place.clusterId = cid;
+    }
     scored.push(place);
   }
 
-  // Single person: already ordered by travel time via ranking (max == only time)
   const places = rankCandidates(scored).slice(0, RESULT_LIMIT);
 
   return {
     places,
+    clusters,
     meta: {
       candidateCount: candidates.length,
       filteredClosed,

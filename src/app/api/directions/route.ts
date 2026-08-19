@@ -30,7 +30,7 @@ export async function POST(request: Request) {
           { lat: person.lat, lng: person.lng },
           body.destination,
           person.id,
-          meetAt,
+          meetAt ? { arrivalTime: meetAt } : undefined,
         );
         if (leg) legs.push(leg);
       } catch {
