@@ -2,7 +2,8 @@
 
 import { formatDuration } from "@/lib/scoring";
 import { GoogleMapsPreview, directionsUrl } from "./GoogleMapsPreview";
-import type { PersonInput, RankedPlace, RouteLeg } from "@/lib/types";
+import type { PersonInput, RankedPlace, RouteLeg, RouteSegment, TravelMode } from "@/lib/types";
+import { TRAVEL_MODE_OPTIONS } from "@/lib/types";
 import { PERSON_COLORS } from "@/lib/colors";
 
 type Props = {
@@ -20,6 +21,31 @@ function toLocalDate(iso?: string): Date | undefined {
 
 function timeLabel(date: Date): string {
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function modeLabel(mode: TravelMode): string {
+  return TRAVEL_MODE_OPTIONS.find((o) => o.id === mode)?.label ?? mode;
+}
+
+function segmentLabel(seg: RouteSegment): string {
+  if (seg.mode === "walk") return "Walk";
+  if (seg.mode === "transit") return seg.line ? `Line ${seg.line}` : "Transit";
+  return modeLabel(seg.mode);
+}
+
+function mapsTravelMode(
+  mode: TravelMode,
+): "transit" | "walking" | "bicycling" | "driving" {
+  switch (mode) {
+    case "transit":
+      return "transit";
+    case "walk":
+      return "walking";
+    case "bike":
+      return "bicycling";
+    case "car":
+      return "driving";
+  }
 }
 
 export function TravelDetails({ people, place, routes, meetAt }: Props) {
@@ -76,13 +102,28 @@ export function TravelDetails({ people, place, routes, meetAt }: Props) {
 
                   {leg && meetDate && (
                     <div className="mt-2 space-y-0.5 text-xs text-[#5c564c]">
-                      <LeaveBy
-                        meetDate={meetDate}
-                        transitLeaveBy={toLocalDate(leg.transitLeaveBy)}
-                        walkLeaveBy={toLocalDate(leg.walkLeaveBy)}
-                        transitDuration={leg.durationSeconds}
-                        walkOnlySeconds={leg.walkOnlySeconds}
-                      />
+                      {leg.mode === "transit" ? (
+                        <LeaveBy
+                          meetDate={meetDate}
+                          transitLeaveBy={toLocalDate(leg.transitLeaveBy)}
+                          walkLeaveBy={toLocalDate(leg.walkLeaveBy)}
+                          transitDuration={leg.durationSeconds}
+                          walkOnlySeconds={leg.walkOnlySeconds}
+                        />
+                      ) : (
+                        <div className="flex justify-between gap-2">
+                          <span>{modeLabel(leg.mode ?? "walk")} — leave by</span>
+                          <span className="text-[#1a1a1a] font-medium">
+                            {leg.leaveBy
+                              ? timeLabel(toLocalDate(leg.leaveBy) ?? new Date())
+                              : "—"}
+                            <span className="text-[#7a7368]">
+                              {" "}
+                              ({formatDuration(leg.durationSeconds)})
+                            </span>
+                          </span>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -100,11 +141,7 @@ export function TravelDetails({ people, place, routes, meetAt }: Props) {
                                 : "text-[#1a1a1a] font-medium"
                             }
                           >
-                            {seg.mode === "walk"
-                              ? "Walk"
-                              : seg.line
-                                ? `Line ${seg.line}`
-                                : "Transit"}
+                            {segmentLabel(seg)}
                           </span>
                           <span>
                             {formatDuration(seg.durationSeconds)}
@@ -114,13 +151,15 @@ export function TravelDetails({ people, place, routes, meetAt }: Props) {
                           </span>
                         </li>
                       ))}
-                      <li className="flex justify-between gap-2 border-t border-[#eee9e1] pt-1">
-                        <span>Walk vs transit</span>
-                        <span>
-                          {formatDuration(leg.walkingSeconds)} walking /{" "}
-                          {formatDuration(leg.transitSeconds)} in transit
-                        </span>
-                      </li>
+                      {leg.mode === "transit" && (
+                        <li className="flex justify-between gap-2 border-t border-[#eee9e1] pt-1">
+                          <span>Walk vs transit</span>
+                          <span>
+                            {formatDuration(leg.walkingSeconds)} walking /{" "}
+                            {formatDuration(leg.transitSeconds)} in transit
+                          </span>
+                        </li>
+                      )}
                     </ul>
                   )}
 
@@ -129,24 +168,13 @@ export function TravelDetails({ people, place, routes, meetAt }: Props) {
                       <a
                         href={directionsUrl(dest, {
                           origin: { lat: person.lat, lng: person.lng },
-                          travelmode: "transit",
+                          travelmode: mapsTravelMode(leg.mode ?? "walk"),
                         })}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-xs font-medium text-[#1f6f8b] underline-offset-2 hover:underline"
                       >
-                        Transit directions (Google Maps)
-                      </a>
-                      <a
-                        href={directionsUrl(dest, {
-                          origin: { lat: person.lat, lng: person.lng },
-                          travelmode: "walking",
-                        })}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs font-medium text-[#1f6f8b] underline-offset-2 hover:underline"
-                      >
-                        Walking directions
+                        Directions (Google Maps)
                       </a>
                     </div>
                   )}

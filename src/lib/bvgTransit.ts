@@ -294,6 +294,7 @@ export async function transitDirections(
       coordinates,
     },
     summary: journeySummary(journey),
+    mode: "transit" as const,
     segments,
     walkingSeconds,
     transitSeconds,

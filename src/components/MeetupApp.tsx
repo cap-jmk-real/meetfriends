@@ -15,8 +15,10 @@ import type {
   RouteLeg,
   SearchResult,
   ShareMeetupState,
+  TravelMode,
 } from "@/lib/types";
 import { readClientJson } from "@/lib/clientApi";
+import { TRAVEL_MODE_OPTIONS } from "@/lib/types";
 
 const MapView = dynamic(
   () => import("./MapView").then((m) => m.MapView),
@@ -36,6 +38,7 @@ export function MeetupApp() {
   const [routes, setRoutes] = useState<RouteLeg[]>([]);
   const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
   const [more, setMore] = useState(0);
+  const [travelMode, setTravelMode] = useState<TravelMode>("transit");
   const [loadingMore, setLoadingMore] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -130,6 +133,7 @@ export function MeetupApp() {
           meetAt: meetAt || undefined,
           ignoreHours,
           more: activeMore,
+          travelMode,
           clusterId: clusterOverride !== undefined ? clusterOverride ?? undefined : selectedClusterId ?? undefined,
         }),
       });
@@ -203,6 +207,7 @@ export function MeetupApp() {
           people,
           destination: { lat: place.lat, lng: place.lng },
           meetAt: meetAt || undefined,
+          travelMode,
         }),
       });
       const data = await readClientJson<{ legs?: RouteLeg[]; error?: string }>(res);
@@ -294,6 +299,31 @@ export function MeetupApp() {
               Categories
             </h2>
             <CategoryPicker selected={categories} onChange={setCategories} />
+          </section>
+
+          <section className="mt-5 space-y-2">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#7a7368]">
+              Travel mode
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {TRAVEL_MODE_OPTIONS.map((opt) => {
+                const on = travelMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setTravelMode(opt.id)}
+                    className={
+                      on
+                        ? "border border-[#1a1a1a] bg-[#f5d76e] px-3 py-1.5 text-sm font-medium text-[#1a1a1a]"
+                        : "border border-[#cfc8bc] bg-white/80 px-3 py-1.5 text-sm text-[#4a453c] hover:border-[#1a1a1a]"
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </section>
 
           <section className="mt-5 space-y-2">

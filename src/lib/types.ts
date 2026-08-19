@@ -42,7 +42,17 @@ export type Cluster = {
   name: string;
 };
 
-export type TravelMode = "walk" | "transit";
+export type TravelMode = "walk" | "transit" | "bike" | "car";
+
+export const TRAVEL_MODE_OPTIONS: Array<{
+  id: TravelMode;
+  label: string;
+}> = [
+  { id: "transit", label: "Public transport" },
+  { id: "walk", label: "Walk" },
+  { id: "bike", label: "Bicycle" },
+  { id: "car", label: "Car" },
+];
 
 export type JourneyTimeOptions = {
   departureTime?: Date;
@@ -70,6 +80,7 @@ export type RankedPlace = {
   hoursStatus?: HoursStatus;
   clusterId?: string;
   address?: string;
+  timesByMode?: Partial<Record<TravelMode, number[]>>;
 };
 
 export type SearchInput = {
@@ -79,6 +90,7 @@ export type SearchInput = {
   ignoreHours?: boolean;
   clusterId?: string;
   more?: number;
+  travelMode?: TravelMode;
 };
 
 export type SearchResult = {
@@ -98,12 +110,14 @@ export type RouteLeg = {
   distanceMeters: number;
   geometry: GeoJSON.LineString;
   summary: string;
+  mode?: TravelMode;
   segments: RouteSegment[];
   walkingSeconds: number;
   transitSeconds: number;
   walkOnlySeconds: number;
   transitLeaveBy?: string;
   walkLeaveBy?: string;
+  leaveBy?: string;
 };
 
 export type ShareMeetupState = {

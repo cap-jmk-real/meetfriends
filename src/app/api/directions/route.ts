@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isInBerlin } from "@/lib/berlin";
-import { transitDirections } from "@/lib/bvgTransit";
-import type { PersonInput } from "@/lib/types";
+import { travelDirectionsForMode } from "@/lib/routing";
+import type { PersonInput, TravelMode } from "@/lib/types";
 
 export async function POST(request: Request) {
   try {
@@ -9,6 +9,7 @@ export async function POST(request: Request) {
       people: PersonInput[];
       destination: { lat: number; lng: number };
       meetAt?: string;
+      travelMode?: TravelMode;
     };
 
     if (!body.people?.length || !body.destination) {
@@ -19,18 +20,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Destination outside Berlin" }, { status: 400 });
     }
 
-    const meetAt = body.meetAt ? new Date(body.meetAt) : undefined;
+    const mode: TravelMode = body.travelMode ?? "transit";
     const legs = [];
     let failures = 0;
 
     for (const person of body.people) {
       if (!isInBerlin(person.lat, person.lng)) continue;
       try {
-        const leg = await transitDirections(
+        const leg = await travelDirectionsForMode(
+          mode,
           { lat: person.lat, lng: person.lng },
           body.destination,
           person.id,
-          meetAt ? { arrivalTime: meetAt } : undefined,
+          body.meetAt,
         );
         if (leg) legs.push(leg);
       } catch {
@@ -40,7 +42,7 @@ export async function POST(request: Request) {
 
     if (legs.length === 0 && failures > 0) {
       return NextResponse.json(
-        { error: "Transit routing temporarily unavailable. Try again in a moment." },
+        { error: "Routing temporarily unavailable. Try again in a moment." },
         { status: 502 },
       );
     }

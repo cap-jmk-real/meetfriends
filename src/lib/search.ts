@@ -4,7 +4,7 @@ import {
   searchRegionFromPeople,
 } from "./berlin";
 import { hoursStatus } from "./openingHours";
-import { transitMatrix } from "./bvgTransit";
+import { travelMatrixForMode } from "./routing";
 import { fetchVenues } from "./overpass";
 import { reverseGeocodeAddressBatch, reverseGeocodeBatch } from "./photon";
 import {
@@ -23,12 +23,14 @@ import type {
   RankedPlace,
   SearchInput,
   SearchResult,
+  TravelMode,
   Venue,
 } from "./types";
 
 const RESULT_LIMIT = 10;
 const CACHE_TTL_MS = 120_000;
 const CLUSTER_EPS_METERS = 1400;
+const ALL_MODES: TravelMode[] = ["transit", "walk", "bike", "car"];
 
 type CachedVenues = {
   usable: Venue[];
@@ -239,7 +241,21 @@ export async function runMeetupSearch(
     ? { arrivalTime: meetAt }
     : undefined;
 
-  const matrix = await transitMatrix(origins, destinations, timeOpts);
+  const primaryMode: TravelMode = input.travelMode ?? "transit";
+
+  const modeMatrices = new Map<TravelMode, (number | null)[][]>();
+  for (const mode of ALL_MODES) {
+    if (mode === primaryMode) continue;
+    const m = await travelMatrixForMode(mode, origins, destinations, timeOpts);
+    modeMatrices.set(mode, m);
+  }
+
+  const primaryMatrix = await travelMatrixForMode(
+    primaryMode,
+    origins,
+    destinations,
+    timeOpts,
+  );
 
   const scored: RankedPlace[] = [];
 
@@ -247,7 +263,7 @@ export async function runMeetupSearch(
     const times: number[] = [];
     let complete = true;
     for (let oi = 0; oi < origins.length; oi++) {
-      const t = matrix[oi][ci];
+      const t = primaryMatrix[oi][ci];
       if (t == null) {
         complete = false;
         break;
@@ -269,6 +285,24 @@ export async function runMeetupSearch(
       avgSeconds: score.avgSeconds,
       address: venue.address,
     };
+
+    const timesByMode: Partial<Record<TravelMode, number[]>> = {
+      [primaryMode]: times,
+    };
+    for (const [mode, matrix] of modeMatrices) {
+      const perPerson: number[] = [];
+      let ok = true;
+      for (let oi = 0; oi < origins.length; oi++) {
+        const t = matrix[oi][ci];
+        if (t == null) {
+          ok = false;
+          break;
+        }
+        perPerson.push(t);
+      }
+      if (ok) timesByMode[mode] = perPerson;
+    }
+    place.timesByMode = timesByMode;
 
     if (meetAt && !input.ignoreHours) {
       place.hoursStatus = hoursStatus(venue.openingHours, meetAt);

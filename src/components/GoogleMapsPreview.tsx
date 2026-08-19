@@ -6,7 +6,10 @@ const EMBED_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY?.trim();
 
 export function directionsUrl(
   destination: LatLng,
-  opts?: { origin?: LatLng; travelmode?: "transit" | "walking" },
+  opts?: {
+    origin?: LatLng;
+    travelmode?: "transit" | "walking" | "bicycling" | "driving";
+  },
 ): string {
   const params = new URLSearchParams({
     api: "1",

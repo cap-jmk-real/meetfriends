@@ -13,9 +13,11 @@ Find fair meetup spots in Berlin. Enter everyone’s locations, pick venue categ
 - Multi-select venue categories (cafés, parks, bars, …)
 - Optional meet time with opening-hours filter
 - Neighborhood clusters of results — pick a cluster to focus the list and map
+- Travel-mode selector (public transport / walk / bicycle / car) that drives fair ranking
+- Per-venue timings for every mode (transit · walk · bike · car) so you can compare
 - Fairness ranking: minimize the worst travel time, then the average
 - Per-person transit routes on the map
-- Collapsible per-person travel details: walk vs transit split, line changes, and suggested "leave by" times for transit and walking when a meet time is set
+- Collapsible per-person travel details: walk vs transit split, line changes, and suggested "leave by" times when a meet time is set
 - Google Maps preview + directions link per place (inline embed when `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY` is set)
 - Shareable links: the current people/categories/meet-time setup is encoded into the URL and restored on open
 
@@ -25,7 +27,8 @@ Find fair meetup spots in Berlin. Enter everyone’s locations, pick venue categ
 - [MapLibre GL](https://maplibre.org/) + CARTO/OSM basemap
 - [Photon](https://photon.komoot.io/) (geocoding)
 - [Overpass](https://overpass-api.de/) (venues)
-- [BVG transport.rest](https://v6.bvg.transport.rest/) (transit + walking — free, no API key)
+- [BVG transport.rest](https://v6.bvg.transport.rest/) (public transport + walking legs — free, no API key)
+- [OSRM](https://project-osrm.org/) (cycling / driving / walking road routing — free, no API key)
 
 ## Setup
 

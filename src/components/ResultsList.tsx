@@ -4,8 +4,15 @@ import { useState } from "react";
 import { categoryById } from "@/lib/categories";
 import { formatDuration } from "@/lib/scoring";
 import { placeUrl } from "./GoogleMapsPreview";
-import type { Cluster, PersonInput, RankedPlace } from "@/lib/types";
+import type { Cluster, PersonInput, RankedPlace, TravelMode } from "@/lib/types";
+import { TRAVEL_MODE_OPTIONS } from "@/lib/types";
 import { PERSON_COLORS } from "@/lib/colors";
+
+const MODE_ORDER: TravelMode[] = ["transit", "walk", "bike", "car"];
+
+function shortLabel(mode: TravelMode): string {
+  return TRAVEL_MODE_OPTIONS.find((o) => o.id === mode)?.label ?? mode;
+}
 
 type Props = {
   places: RankedPlace[];
@@ -133,6 +140,19 @@ export function ResultsList({
                   </li>
                 ))}
               </ul>
+              {place.timesByMode && (
+                <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#7a7368]">
+                  {MODE_ORDER.filter((m) => place.timesByMode?.[m]).map((m) => {
+                    const times = place.timesByMode?.[m];
+                    const shown = times ? Math.max(...times) : null;
+                    return (
+                      <li key={m} title={shortLabel(m)}>
+                        {shortLabel(m)} {shown == null ? "—" : formatDuration(shown)}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
           </li>
         );
