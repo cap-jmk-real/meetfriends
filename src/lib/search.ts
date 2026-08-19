@@ -8,6 +8,10 @@ import { transitMatrix } from "./bvgTransit";
 import { fetchVenues } from "./overpass";
 import { reverseGeocodeAddressBatch, reverseGeocodeBatch } from "./photon";
 import {
+  ensureFullBerlinAddress,
+  isCompleteBerlinAddress,
+} from "./address";
+import {
   ALL_CLUSTER_ID,
   clusterVenues,
   NOISE_CLUSTER_ID,
@@ -256,22 +260,30 @@ export async function runMeetupSearch(
 
   const places = rankCandidates(scored).slice(0, RESULT_LIMIT);
 
-  const missingAddress = places.filter((p) => !p.address);
-  if (missingAddress.length > 0) {
+  const incomplete = places.filter(
+    (p) => !isCompleteBerlinAddress(p.address),
+  );
+  if (incomplete.length > 0) {
     const labels = await reverseGeocodeAddressBatch(
-      missingAddress.map((p) => ({ lat: p.lat, lng: p.lng })),
+      incomplete.map((p) => ({ lat: p.lat, lng: p.lng })),
     );
-    missingAddress.forEach((p, i) => {
+    incomplete.forEach((p, i) => {
       const label = labels[i];
-      if (!label) {
-        p.address = p.name ? `${p.name}, Berlin` : undefined;
+      if (!p.address) {
+        if (!label) {
+          p.address = p.name ? `${p.name}, Berlin` : undefined;
+          return;
+        }
+        const parts = label
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        p.address =
+          parts.length <= 1 ? `${p.name}, ${label}` : label;
         return;
       }
-      const parts = label
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      p.address = parts.length <= 1 ? `${p.name}, ${label}` : label;
+      const postcode = label?.match(/\b\d{5}\b/)?.[0];
+      p.address = ensureFullBerlinAddress(p.address, postcode);
     });
   }
 
