@@ -49,35 +49,35 @@ type Scale = {
 
 // Progressive "load more" tiers: each step evaluates more candidates and
 // relaxes the near-the-center bias so farther results can appear.
-const MORE_TIERS: Scale[] = [
+export const MORE_TIERS: Scale[] = [
   { cap: 4, poolFactor: 3, matrixCells: 12, maxMore: 1 },
   { cap: 6, poolFactor: 4, matrixCells: 18, maxMore: 2 },
   { cap: 9, poolFactor: 5, matrixCells: 24, maxMore: 3 },
   { cap: 12, poolFactor: 6, matrixCells: 30, maxMore: 3 },
 ];
 
-function scaleForMore(more: number): Scale {
+export function scaleForMore(more: number): Scale {
   const tier = Math.max(0, Math.min(more, MORE_TIERS.length - 1));
   return MORE_TIERS[tier];
 }
 
 const cache = new Map<string, CachedVenues>();
 
-function candidateCapForGroup(peopleCount: number, scale: Scale): number {
+export function candidateCapForGroup(peopleCount: number, scale: Scale): number {
   return Math.min(
     scale.cap,
     Math.max(2, Math.floor(scale.matrixCells / peopleCount)),
   );
 }
 
-function groupCenter(people: { lat: number; lng: number }[]) {
+export function groupCenter(people: { lat: number; lng: number }[]) {
   return {
     lat: people.reduce((s, p) => s + p.lat, 0) / people.length,
     lng: people.reduce((s, p) => s + p.lng, 0) / people.length,
   };
 }
 
-function pickCandidates(
+export function pickCandidates(
   venues: Venue[],
   people: { lat: number; lng: number }[],
   center: { lat: number; lng: number },
